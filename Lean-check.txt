@@ -1,0 +1,304 @@
+Lean (version 4.24.0, arm64-apple-darwin23.6.0, commit 797c613eb9b6d4ec95db23e3e00af9ac6657f24b, Release)
+Stock Lean release, implicit Init only. No mathlib or other packages.
+d449049dbff87a056dc0e5964846eeebf2d3cdbf5474f8536f14db71d9b5cc54  BoundedRuns.lean
+def RunShift.Path : {k : Nat} → RunShift.Shape k → List (Fin k) → RunShift.Shape k → Prop :=
+fun {k} x x_1 x_2 =>
+  List.brecOn (motive := fun x => RunShift.Shape k → RunShift.Shape k → Prop) x_1
+    (fun x f x_3 x_4 =>
+      (match (motive :=
+          RunShift.Shape k →
+            (x : List (Fin k)) →
+              RunShift.Shape k → List.below (motive := fun x => RunShift.Shape k → RunShift.Shape k → Prop) x → Prop)
+          x_3, x, x_4 with
+        | x, [], y => fun x_5 => RunShift.Weak x ∧ x = y
+        | x, i :: w, y => fun x_5 => RunShift.Weak x ∧ x_5.1 (RunShift.step x i) y)
+        f)
+    x x_2
+def RunShift.Clean : {k : Nat} → List (RunShift.Run k) → Prop :=
+fun {k} x =>
+  List.brecOn x fun x f =>
+    (match (motive := (x : List (RunShift.Run k)) → List.below x → Prop) x with
+      | [] => fun x => True
+      | a :: as => fun x => 0 < a.snd ∧ (∀ (b : RunShift.Run k), b ∈ as.head? → a.fst ≠ b.fst) ∧ x.1)
+      f
+def RunShift.bad : {k : Nat} → Nat → List (RunShift.Run k) → Nat :=
+fun {k} d rs => (List.filter (fun a => a.snd % d != 0) rs).length
+def RunShift.parse : {k : Nat} → List (Fin k) → List (RunShift.Run k) :=
+fun {k} x =>
+  List.brecOn x fun x f =>
+    (match (motive := (x : List (Fin k)) → List.below x → List (RunShift.Run k)) x with
+      | [] => fun x => []
+      | c :: cs => fun x => RunShift.pushLetter c x.1)
+      f
+def RunShift.Restricted : {k : Nat} → Nat → Nat → RunShift.Shape k → RunShift.Shape k → List (Fin k) → Prop :=
+fun {k} d b x y w => RunShift.Path x w y ∧ RunShift.bad d (RunShift.parse w) = b
+def RunShift.tableaux : Nat → Nat → Nat → Nat → Int :=
+fun k d b n => RunShift.wordSum (k * n) fun w => RunShift.mark (RunShift.Restricted d b (fun x => 0) (fun x => ↑n) w)
+def RunShift.Gap : {k : Nat} → Nat → RunShift.Shape k → List (Fin k) → RunShift.Shape k → Prop :=
+fun {k} d x w y =>
+  RunShift.residue d x = RunShift.residue d y ∧ RunShift.Walk (RunShift.shift d x) w (RunShift.shift d y)
+inductive RunShift.Shell : Nat → Type
+number of parameters: 1
+constructors:
+RunShift.Shell.empty : {k : Nat} → RunShift.Shell k
+RunShift.Shell.single : {k : Nat} → Fin k → RunShift.Shell k
+RunShift.Shell.many : {k : Nat} → Fin k → Fin k → Nat → RunShift.Shell k
+inductive RunShift.Plan : Nat → Type
+number of parameters: 1
+constructors:
+RunShift.Plan.last : {k : Nat} → RunShift.Shell k → RunShift.Plan k
+RunShift.Plan.cut : {k : Nat} → RunShift.Shell k → RunShift.Shape k → RunShift.Run k → RunShift.Plan k → RunShift.Plan k
+def RunShift.Allowed : {k : Nat} → Nat → Nat → RunShift.Plan k → Prop :=
+fun {k} d b p => RunShift.Valid d (RunShift.build p []) ∧ (RunShift.build p []).snd.length = b
+def RunShift.kernel : {k : Nat} → RunShift.Shape k → RunShift.Shape k → Nat → Int :=
+fun {k} x y n =>
+  if RunShift.Strict x ∧ RunShift.Strict y then
+    RunShift.total
+      (List.map (fun z => RunShift.multinomial (RunShift.delta x z) n * RunShift.orientation (List.ofFn z))
+        (RunShift.orbit y))
+  else 0
+def RunShift.score : {k : Nat} → Nat → RunShift.Shape k → RunShift.Shape k → RunShift.Shell k → Int :=
+fun {k} d x y s =>
+  match s with
+  | RunShift.Shell.empty => RunShift.mark (RunShift.Gap d x [] y)
+  | RunShift.Shell.single i => RunShift.mark (RunShift.Gap d x [i] y)
+  | RunShift.Shell.many i j n =>
+    if
+        RunShift.residue d x = RunShift.residue d y ∧
+          RunShift.Strict (RunShift.shift d x) ∧ RunShift.Strict (RunShift.shift d y) then
+      RunShift.kernel (RunShift.step (RunShift.shift d x) i) (RunShift.back (RunShift.shift d y) j) n
+    else 0
+def RunShift.productScore : {k : Nat} → Nat → RunShift.Shape k → RunShift.Shape k → RunShift.Plan k → Int :=
+fun {k} d x x_1 x_2 =>
+  RunShift.Plan.brecOn (motive := fun x => RunShift.Shape k → RunShift.Shape k → Int) x_2
+    (fun x f x_3 x_4 =>
+      (match (motive :=
+          RunShift.Shape k →
+            RunShift.Shape k →
+              (x : RunShift.Plan k) →
+                RunShift.Plan.below (motive := fun x => RunShift.Shape k → RunShift.Shape k → Int) x → Int)
+          x_3, x_4, x with
+        | x, y, RunShift.Plan.last s => fun x_5 => RunShift.score d x y s
+        | x, y, RunShift.Plan.cut s z a p => fun x_5 => RunShift.score d x z s * x_5.1 (RunShift.jump z a.fst a.snd) y)
+        f)
+    x x_1
+def RunShift.plans : (k : Nat) → Nat → Nat → List (RunShift.Plan k) :=
+fun k n x =>
+  Nat.brecOn x fun x f =>
+    (match (motive := (x : Nat) → Nat.below x → List (RunShift.Plan k)) x with
+      | 0 => fun x => List.map RunShift.Plan.last (RunShift.shells k n)
+      | n_1.succ => fun x =>
+        List.flatMap
+          (fun s =>
+            List.flatMap
+              (fun z => List.flatMap (fun a => List.map (RunShift.Plan.cut s z a) x.1) (RunShift.exceptions k n))
+              (RunShift.cube n k))
+          (RunShift.shells k n))
+      f
+def RunShift.box : (k : Nat) → Nat → Nat → List (RunShift.Plan k) :=
+fun k n b => RunShift.distinct (RunShift.plans k n b)
+def RunShift.formula : Nat → Nat → Nat → Nat → Int :=
+fun k d b n =>
+  RunShift.total
+    (List.map (fun p => RunShift.mark (RunShift.Allowed d b p) * RunShift.productScore d (fun x => 0) (fun x => ↑n) p)
+      (RunShift.box k n b))
+RunShift.chunk_fiber {k d : Nat} (hd : 0 < d) (w : List (Fin k)) (b : Nat) (x : RunShift.Chunk k) :
+  RunShift.Valid d x ∧ x.snd.length = b ∧ RunShift.expand (RunShift.atoms d x) = w ↔
+    RunShift.bad d (RunShift.parse w) = b ∧ x = RunShift.pack d (RunShift.parse w)
+RunShift.chamber {k : Nat} (d : Nat) (hd : 0 < d) (x : RunShift.Shape k) :
+  RunShift.Weak x ↔ RunShift.Strict (RunShift.shift d x)
+RunShift.gap_iff {k : Nat} (d : Nat) (hd : 0 < d) (x y : RunShift.Shape k) (w : List (Fin k)) :
+  RunShift.Path x (RunShift.expand (RunShift.blocks d w)) y ↔ RunShift.Gap d x w y
+RunShift.reflection {k : Nat} {x y : RunShift.Shape k} (hx : RunShift.Strict x) (hy : RunShift.Strict y) (n : Nat) :
+  RunShift.count x y n = RunShift.signed x y n
+RunShift.alternating_multinomial {k : Nat} {x y : RunShift.Shape k} (hx : RunShift.Strict x) (hy : RunShift.Strict y)
+  (n : Nat) :
+  RunShift.count x y n =
+    RunShift.total
+      (List.map (fun z => RunShift.multinomial (RunShift.delta x z) n * RunShift.orientation (List.ofFn z))
+        (RunShift.orbit y))
+RunShift.score_count {k : Nat} (d : Nat) (x y : RunShift.Shape k) (s : RunShift.Shell k) :
+  (RunShift.wordSum (RunShift.size s) fun w => RunShift.mark (RunShift.Gap d x (RunShift.wrap s w) y)) =
+    RunShift.score d x y s
+RunShift.unique_description {k : Nat} (d b : Nat) (hd : 0 < d) (x y : RunShift.Shape k) (w : List (Fin k))
+  (p : RunShift.Plan k) (m : RunShift.Mids k) :
+  RunShift.Allowed d b p ∧ RunShift.Fits d x y p m ∧ RunShift.readWord d p m = w ↔
+    RunShift.Restricted d b x y w ∧ RunShift.record d x w = (p, m)
+RunShift.product_formula {k : Nat} (d : Nat) (x y : RunShift.Shape k) (p : RunShift.Plan k) :
+  (RunShift.tally p fun m => RunShift.mark (RunShift.Fits d x y p m)) = RunShift.productScore d x y p
+RunShift.box_covers {k : Nat} (d n b : Nat) (hd : 0 < d) (p : RunShift.Plan k) (m : RunShift.Mids k)
+  (ha : RunShift.Allowed d b p) (h : RunShift.Fits d (fun x => 0) (fun x => ↑n) p m) : p ∈ RunShift.box k n b
+RunShift.partition (k d b n : Nat) (hd : 0 < d) (w : List (Fin k)) :
+  RunShift.mark (RunShift.Restricted d b (fun x => 0) (fun x => ↑n) w) =
+    RunShift.total (List.map (fun p => RunShift.bucket d b (fun x => 0) (fun x => ↑n) p w) (RunShift.box k n b))
+RunShift.bounded_exception_formula (k d b n : Nat) (hd : 0 < d) : RunShift.tableaux k d b n = RunShift.formula k d b n
+'RunShift.involutive' depends on axioms: [propext]
+'RunShift.step_exchange' depends on axioms: [propext, Quot.sound]
+'RunShift.adjacent' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.adj_perm' does not depend on any axioms
+'RunShift.adj_total' depends on axioms: [propext, Quot.sound]
+'RunShift.exchange_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.neg_sum' depends on axioms: [propext, Quot.sound]
+'RunShift.zero_sum' depends on axioms: [propext, Quot.sound]
+'RunShift.sgn_flip' depends on axioms: [propext, Quot.sound]
+'RunShift.adj_against' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.adj_orientation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.sorted_against' depends on axioms: [propext]
+'RunShift.sorted_orientation' depends on axioms: [propext]
+'RunShift.sorted_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.strict_list' depends on axioms: [propext, Quot.sound]
+'RunShift.ofFn_ext' depends on axioms: [propext, Quot.sound]
+'RunShift.weight_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.weight_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.wordSum_zero' depends on axioms: [propext, Quot.sound]
+'RunShift.signed_succ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.signed_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.wall_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.exits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.count_succ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.count_outside' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.reflection' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.against_unit' depends on axioms: [propext, Quot.sound]
+'RunShift.orientation_unit' depends on axioms: [propext, Quot.sound]
+'RunShift.signed_unit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.finish_count' depends on axioms: [propext, Quot.sound]
+'RunShift.finish_iff' depends on axioms: [propext, Quot.sound]
+'RunShift.sumFin_succ' depends on axioms: [propext, Quot.sound]
+'RunShift.sumFin_add' depends on axioms: [propext, Quot.sound]
+'RunShift.sumFin_mul' depends on axioms: [propext, Quot.sound]
+'RunShift.sumFin_single' depends on axioms: [propext, Quot.sound]
+'RunShift.sumFin_nonneg' depends on axioms: [propext, Quot.sound]
+'RunShift.sumFin_zero' depends on axioms: [propext, Quot.sound]
+'RunShift.denom_succ' depends on axioms: [propext, Quot.sound]
+'RunShift.denom_zero' depends on axioms: [propext, Quot.sound]
+'RunShift.denom_step' depends on axioms: [propext, Quot.sound]
+'RunShift.delta_step' depends on axioms: [propext, Quot.sound]
+'RunShift.delta_sum' depends on axioms: [propext, Quot.sound]
+'RunShift.unrestricted_succ' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.unreachable' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.count_sum' depends on axioms: [propext, Quot.sound]
+'RunShift.wrong_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.multinomial_identity' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.fac_pos' depends on axioms: [propext, Quot.sound]
+'RunShift.denom_pos' depends on axioms: [propext, Quot.sound]
+'RunShift.unrestricted_formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.in_arrange' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.mem_distinct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.nodup_distinct' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.mem_orbit' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.word_add' depends on axioms: [propext, Quot.sound]
+'RunShift.word_mul' depends on axioms: [propext, Quot.sound]
+'RunShift.word_total' depends on axioms: [propext, Quot.sound]
+'RunShift.sum_point' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.expand_weight' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.alternating_multinomial' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.BoundedRuns.0.RunShift.pushLetter_clean' depends on axioms: [propext, Quot.sound]
+'RunShift.parse_clean' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.expand_pushLetter' depends on axioms: [propext]
+'RunShift.expand_parse' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.parse_prefix' depends on axioms: [propext, Quot.sound]
+'RunShift.parse_expand' depends on axioms: [propext, Quot.sound]
+'RunShift.unique_clean' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.atoms_groupStep' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.atoms_group' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.groupBlocks' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.group_atoms' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.atomic_atoms' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.group_info' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.atomic_slice' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.bad_slice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'_private.BoundedRuns.0.RunShift.expand_replicate' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.expand_slice' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.head_slice' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.joined_replicate' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.joined_slice' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.slice_atomic_cons' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.slice_extra_block' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.slice_parse' depends on axioms: [propext, Quot.sound]
+'RunShift.pack_valid' depends on axioms: [propext, Quot.sound]
+'RunShift.pack_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.expand_pack' depends on axioms: [propext, Quot.sound]
+'RunShift.unpack_clean' depends on axioms: [propext, Quot.sound]
+'RunShift.expand_unpack' depends on axioms: [propext]
+'RunShift.unpack_pack' depends on axioms: [propext, Quot.sound]
+'RunShift.pack_unpack' depends on axioms: [propext, Quot.sound]
+'RunShift.bad_unpack' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.unique_chunk' depends on axioms: [propext, Quot.sound]
+'RunShift.chunk_fiber' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.adjacent_shift' depends on axioms: [propext, Quot.sound]
+'RunShift.neighbors' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.chain' depends on axioms: [propext, Quot.sound]
+'RunShift.chamber' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.recover' depends on axioms: [propext, Quot.sound]
+'RunShift.path_start' does not depend on any axioms
+'RunShift.path_end' does not depend on any axioms
+'RunShift.path_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.path_join' depends on axioms: [propext]
+'RunShift.step_jump' depends on axioms: [propext, Quot.sound]
+'RunShift.inside' depends on axioms: [propext, Quot.sound]
+'RunShift.constant_path' depends on axioms: [propext, Quot.sound]
+'RunShift.jump_residue' depends on axioms: [propext, Quot.sound]
+'RunShift.jump_shift' depends on axioms: [propext, Quot.sound]
+'RunShift.gap_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.blocks_count' depends on axioms: [propext, Quot.sound]
+'RunShift.gap_displacement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.gap_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.gap_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.spread_append' depends on axioms: [propext]
+'RunShift.cut_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.wrap_peel' depends on axioms: [propext]
+'RunShift.size_peel' depends on axioms: [propext]
+'RunShift.peel_wrap' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.joined_replace' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.joined_block_pair' depends on axioms: [propext, Quot.sound]
+'_private.BoundedRuns.0.RunShift.joined_inside' depends on axioms: [propext, Quot.sound]
+'RunShift.joined_wrap' depends on axioms: [propext, Quot.sound]
+'RunShift.step_back' depends on axioms: [propext, Quot.sound]
+'RunShift.last_in' depends on axioms: [propext, Quot.sound]
+'RunShift.strict_ends' does not depend on any axioms
+'RunShift.word_congr' depends on axioms: [propext, Quot.sound]
+'RunShift.mark_both' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.word_guard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.kernel_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.score_count' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.exit_exact' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.cores_cons' does not depend on any axioms
+'RunShift.restore' depends on axioms: [propext]
+'RunShift.locate_fits' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.fits_locate' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.count_cuts' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.build_marks' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.atoms_cut' depends on axioms: [propext]
+'_private.BoundedRuns.0.RunShift.build_joined' depends on axioms: [propext, Quot.sound]
+'RunShift.allowed_iff' depends on axioms: [propext, Quot.sound]
+'RunShift.read_record' depends on axioms: [propext, Quot.sound]
+'RunShift.route_chunk' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.encode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.decode' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.unique_description' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.tally_zero' depends on axioms: [propext, Quot.sound]
+'RunShift.tally_guard' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.product_formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.word_single' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.tally_single' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.fin_list' depends on axioms: [propext, Quot.sound]
+'RunShift.swap_words' depends on axioms: [propext, Quot.sound]
+'RunShift.swap_tally' depends on axioms: [propext, Quot.sound]
+'RunShift.rectangle_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.in_bucket' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.bucket_size' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.mem_rows' depends on axioms: [propext]
+'RunShift.mem_shells' depends on axioms: [propext, Quot.sound]
+'RunShift.mem_cube' depends on axioms: [propext, Quot.sound]
+'RunShift.mem_exceptions' depends on axioms: [propext, Quot.sound]
+'RunShift.box_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.sumFin_upper' depends on axioms: [propext, Quot.sound]
+'RunShift.gap_length' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.shell_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.jump_grows' depends on axioms: [propext, Quot.sound]
+'RunShift.fits_grows' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.plans_cover' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.box_covers' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.partition' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RunShift.bounded_exception_formula' depends on axioms: [propext, Classical.choice, Quot.sound]
+Verified all 169 axiom reports.

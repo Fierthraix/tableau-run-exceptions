@@ -1,0 +1,6 @@
+name = "BoundedRuns"
+version = "1.0.0"
+defaultTargets = ["BoundedRuns"]
+
+[[lean_lib]]
+name = "BoundedRuns"

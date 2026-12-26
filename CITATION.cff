@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "Cite the research note and AI-generated formalization by release version."
+title: "Counting rectangular tableaux with exceptional runs"
+authors:
+  - name: "Fierthraix"
+    website: "https://github.com/Fierthraix"
+version: "1.0.0"
+date-released: 2026-12-26
+license: MIT
+repository-code: "https://github.com/Fierthraix/tableau-run-exceptions"
+url: "https://github.com/Fierthraix/tableau-run-exceptions/releases/tag/v1.0.0"
+keywords:
+  - algebraic combinatorics
+  - standard Young tableaux
+  - exceptional runs
+  - Lean 4
